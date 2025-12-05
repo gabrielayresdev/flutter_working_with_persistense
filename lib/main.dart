@@ -74,7 +74,11 @@ class BigCard extends StatelessWidget {
       color: theme.colorScheme.primaryFixedDim,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20.0, 10.0, 20.0, 10.0),
-        child: Text(pair.asLowerCase, style: style),
+        child: Text(
+          pair.asLowerCase,
+          style: style,
+          semanticsLabel: "${pair.first} ${pair.second}",
+        ),
       ),
     );
   }
