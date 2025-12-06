@@ -1,9 +1,36 @@
 import 'package:english_words/english_words.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+// For database handling
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
-void main() {
-  runApp(MyApp());
+void main() async {
+  // Avoid errors caused by flutter upgrade.
+  // Importing 'package:flutter/widgets.dart' is required.
+  WidgetsFlutterBinding.ensureInitialized();
+  // Open the database and store the reference.
+  // 'await' is being used here to ensure the database is opened before running the app.
+  final database = await openDatabase(
+    // Set the path to the database. Note: Using the `join` function from the
+    // `path` package is best practice to ensure the path is correctly
+    // constructed for each platform.
+    join(await getDatabasesPath(), 'word_pair.db'),
+    // When the database is first created, create a table to store dogs.
+    onCreate: (db, version) {
+      // Run the CREATE TABLE statement on the database.
+      return db.execute(
+        'CREATE TABLE word(id INTEGER PRIMARY KEY AUTOINCREMENT, first TEXT, second TEXT)',
+      );
+    },
+    // Set the version. This executes the onCreate function and provides a
+    // path to perform database upgrades and downgrades.
+    version: 1,
+  );
+
+  runApp(
+    ChangeNotifierProvider(create: (_) => MyAppState(database), child: MyApp()),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -11,34 +38,66 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => MyAppState(),
-      child: MaterialApp(
-        title: 'Namer App',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.purple),
-        ),
-        home: MyHomePage(),
+    return MaterialApp(
+      title: 'Namer App',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.purple),
       ),
+      home: MyHomePage(),
     );
   }
 }
 
 class MyAppState extends ChangeNotifier {
+  final Database database;
+  MyAppState(this.database) {
+    _loadFavorites();
+  }
+
   var current = WordPair.random();
+  var favorites = <WordPair>[];
 
   void getNext() {
     current = WordPair.random();
     notifyListeners();
   }
 
-  var favorites = <WordPair>[];
+  // Database methods
+  Future<void> insertWord(WordPair word) async {
+    // Insert the Dog into the correct table. You might also specify the
+    // `conflictAlgorithm` to use in case the same dog is inserted twice.
+    //
+    // In this case, replace any previous data.
+    await database.insert('word', {
+      'first': word.first,
+      'second': word.second,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
 
-  void toggleFavorite() {
+  Future<void> deleteWord(WordPair word) async {
+    await database.delete(
+      'word',
+      where: 'first = ? AND second = ?',
+      whereArgs: [word.first, word.second],
+    );
+  }
+
+  Future<void> _loadFavorites() async {
+    final rows = await database.query('word');
+    print(rows);
+    favorites = rows
+        .map((r) => WordPair(r['first'] as String, r['second'] as String))
+        .toList();
+    notifyListeners();
+  }
+
+  Future<void> toggleFavorite() async {
     if (favorites.contains(current)) {
       favorites.remove(current);
+      await deleteWord(current);
     } else {
       favorites.add(current);
+      await insertWord(current);
     }
     notifyListeners();
   }
