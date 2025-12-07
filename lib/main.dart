@@ -23,10 +23,6 @@ class AppDatabase {
   }
 
   Future<void> insertWord(WordPair word) async {
-    // Insert the Dog into the correct table. You might also specify the
-    // `conflictAlgorithm` to use in case the same dog is inserted twice.
-    //
-    // In this case, replace any previous data.
     await database.insert('word', {
       'first': word.first,
       'second': word.second,
